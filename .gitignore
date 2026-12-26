@@ -1,0 +1,22 @@
+# Dependências e binários (baixados ou gerados)
+node_modules/
+*.exe
+bin/*
+!bin/.gitkeep
+dist/
+out/
+
+# NUNCA enviar: chaves, senhas, banco e imagens das câmeras
+*.key
+*.crt
+*.pem
+.env*
+*.db
+*.db-shm
+*.db-wal
+*.log
+backups/
+hls/
+recordings/
+snapshots/
+*.zip

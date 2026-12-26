@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravações e Playback • NetVigia NVR</title>
+  <link rel="icon" type="image/x-icon" href="/img/netvigia.ico" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/icons.css" />
+</head>
+<body class="app-with-sidebar">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="hamburgerBtn" class="hamburger-btn" aria-label="Menu"><i class="ico ico-menu"></i></button>
+      <a href="/" class="brand-logo">
+        <img src="/img/icon-256.png" alt="NetVigia" class="brand-icon-img" />
+        <span id="nvrBrandTitle">NetVigia NVR</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link" data-nav="live">Ao Vivo</a>
+        <a href="/playback.html" class="nav-link" data-nav="playback">Gravações</a>
+        <a href="/settings.html" class="nav-link" data-nav="settings">Configurações</a>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <span id="topDiskChip" class="status-chip hide-mobile">Disco livre: --</span>
+      <span class="status-chip hide-mobile"><span class="dot online"></span> <span id="currentUserLabel">admin</span></span>
+      
+    </div>
+  </header>
+
+  <nav id="mobileDrawer" class="mobile-drawer">
+    <a href="/" class="nav-link" data-nav="live">Ao Vivo</a>
+    <a href="/playback.html" class="nav-link" data-nav="playback">Gravações</a>
+    <a href="/settings.html" class="nav-link" data-nav="settings">Configurações</a>
+    <button class="btn btn-danger btn-sm" data-action="logout">Sair</button>
+  </nav>
+
+  <div id="defaultPasswordBanner" class="alert-banner warning hidden">
+    <span><strong>Aviso de Segurança:</strong> Altere a senha padrão (<code>admin</code>) antes de expor o NVR na internet.</span>
+    <a href="/settings.html#security" class="btn btn-sm">Alterar Senha</a>
+  </div>
+  <div id="diskFullBanner" class="alert-banner danger hidden">
+    <span><strong>Trava de Disco Ativada:</strong> Gravações pausadas por limite de espaço livre em disco.</span>
+    <a href="/settings.html#storage" class="btn btn-sm">Gerenciar Disco</a>
+  </div>
+
+  <main class="page-container">
+    <div class="tabs-bar">
+      <button class="btn tab-btn active" data-pb-tab="video"><i class="ico ico-film"></i>Gravações de Vídeo</button>
+      <button class="btn tab-btn" data-pb-tab="snapshots"><i class="ico ico-camera"></i>Histórico de Fotografias</button>
+    </div>
+
+    <!-- ABA VÍDEO -->
+    <section id="pbVideoTab">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <div style="min-width:210px;">
+            <select id="pbCameraSelect" class="select"></select>
+          </div>
+          <div>
+            <input id="pbDateInput" type="date" class="input" />
+          </div>
+          <button id="pbLoadBtn" class="btn btn-primary">Buscar Gravações</button>
+          <button id="pbMultiSyncBtn" class="btn" title="Reproduzir até 4 câmeras sincronizadas no mesmo horário">⊞ Modo 2x2 Sincronizado</button>
+        </div>
+
+        <div id="pbDaysChips" class="toolbar-group"></div>
+      </div>
+
+      <div class="playback-layout">
+        <div>
+          <!-- Player único (duplo buffer A/B) -->
+          <div id="singleStage" class="player-stage">
+            <video id="pbVideoA" controls playsinline></video>
+            <video id="pbVideoB" controls playsinline class="hidden"></video>
+            <div id="pbEmptyOverlay" class="cam-overlay-msg">
+              <span>Selecione uma câmera e uma data para reproduzir as gravações.</span>
+            </div>
+          </div>
+
+          <!-- Player 2x2 Sincronizado -->
+          <div id="syncGridStage" class="mosaic-grid layout-2x2 hidden"></div>
+
+          <div class="player-controls-bar">
+            <div class="toolbar-group">
+              <button class="btn btn-sm" data-seek="-60">-1m</button>
+              <button class="btn btn-sm" data-seek="-10">-10s</button>
+              <button id="pbPlayPauseBtn" class="btn btn-sm btn-primary"><i class="ico ico-play"></i>Play / Pausa</button>
+              <button class="btn btn-sm" data-seek="10">+10s</button>
+              <button class="btn btn-sm" data-seek="60">+1m</button>
+              <button id="pbCaptureFrameBtn" class="btn btn-sm" title="Capturar foto do quadro atual"><i class="ico ico-camera"></i>Capturar Foto</button>
+            </div>
+
+            <div class="toolbar-group">
+              <span style="font-size:12px;color:var(--text-secondary);">Velocidade:</span>
+              <button class="btn btn-sm" data-speed="0.5">0.5x</button>
+              <button class="btn btn-sm active" data-speed="1">1x</button>
+              <button class="btn btn-sm" data-speed="2">2x</button>
+              <button class="btn btn-sm" data-speed="4">4x</button>
+            </div>
+
+            <div class="toolbar-group">
+              <span id="pbClockLabel" class="status-chip" style="font-variant-numeric:tabular-nums;">--:--:--</span>
+            </div>
+          </div>
+
+          <div class="timeline-wrapper">
+            <div class="timeline-header">
+              <strong style="font-size:13px;">Linha do Tempo (00:00 às 23:59)</strong>
+              <span style="font-size:12px;color:var(--text-secondary);">
+                <span style="color:var(--brand-bright);">■</span> Contínua •
+                <span style="color:var(--warning);">■</span> Movimento •
+                <span style="color:var(--info);">●</span> Eventos
+              </span>
+            </div>
+
+            <div id="timelineTrack" class="timeline-track">
+              <div id="timelineClipRange" class="timeline-clip-range hidden"></div>
+              <div id="timelinePlayhead" class="timeline-playhead hidden"></div>
+            </div>
+
+            <div class="timeline-ticks">
+              <span>00:00</span><span>03:00</span><span>06:00</span><span>09:00</span>
+              <span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span><span>24:00</span>
+            </div>
+          </div>
+
+          <div id="clipExportCard" class="card" style="margin-top:12px;">
+            <div class="card-header" style="margin-bottom:10px;padding-bottom:8px;">
+              <h3 class="card-title"><i class="ico ico-scissors"></i>Recortar Trecho para Download (MP4)</h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="markStartBtn" class="btn btn-sm">Marcar Início (Posição Atual)</button>
+                <button id="markEndBtn" class="btn btn-sm">Marcar Fim (Posição Atual)</button>
+              </div>
+            </div>
+
+            <div class="form-grid-2" style="align-items:end;">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="form-group">
+                  <label class="form-label" for="clipStartInput">Início (HH:MM:SS)</label>
+                  <input id="clipStartInput" class="input" type="time" step="1" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="clipEndInput">Fim (HH:MM:SS)</label>
+                  <input id="clipEndInput" class="input" type="time" step="1" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+                <button id="clearClipBtn" class="btn btn-ghost">Limpar Seleção</button>
+                <button id="exportClipBtn" class="btn btn-primary"><i class="ico ico-download"></i>Baixar Recorte MP4</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside style="display:flex;flex-direction:column;gap:12px;">
+          <!-- Calendário Mensal -->
+          <div class="calendar-box">
+            <div class="calendar-header">
+              <button id="calPrevBtn" class="btn btn-sm">◀</button>
+              <strong id="calMonthLabel" style="font-size:13px;text-transform:capitalize;">Mês</strong>
+              <button id="calNextBtn" class="btn btn-sm">▶</button>
+            </div>
+            <div class="calendar-weekdays">
+              <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+            </div>
+            <div id="calDaysGrid" class="calendar-days" style="margin-top:6px;"></div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:8px;display:flex;gap:10px;justify-content:center;">
+              <span><span style="color:var(--brand-bright);">●</span> Contínua</span>
+              <span><span style="color:var(--warning);">●</span> Movimento</span>
+            </div>
+          </div>
+
+          <!-- Blocos Gravados -->
+          <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="card-header" style="margin-bottom:2px;">
+              <h3 class="card-title">Blocos Gravados</h3>
+              <span id="pbCountBadge" class="status-chip">0 blocos</span>
+            </div>
+
+            <div id="segmentsList" class="segments-list" style="max-height:280px;"></div>
+            <div id="segPagination" style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;"></div>
+          </div>
+
+          <!-- Eventos do Dia -->
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="card-header" style="margin-bottom:2px;">
+              <h3 class="card-title">Eventos na Data</h3>
+              <span id="pbEventsCount" class="status-chip">0</span>
+            </div>
+            <div id="pbEventsList" class="segments-list" style="max-height:180px;"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ABA HISTÓRICO DE FOTOGRAFIAS -->
+    <section id="pbSnapshotsTab" class="hidden">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <div style="min-width:200px;">
+            <select id="snapCameraSelect" class="select"></select>
+          </div>
+          <input id="snapDateInput" type="date" class="input" style="width:auto;" />
+          <button id="snapSearchBtn" class="btn btn-primary">Filtrar Fotos</button>
+          <button id="snapClearDateBtn" class="btn">Todas as Datas</button>
+        </div>
+        <div class="toolbar-group">
+          <span id="snapCountChip" class="status-chip">0 fotos</span>
+        </div>
+      </div>
+
+      <div id="snapshotsGrid" class="snapshots-grid"></div>
+    </section>
+  </main>
+
+  <!-- Modal Lightbox Snapshot -->
+  <div id="snapModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:880px;">
+      <div class="modal-header">
+        <h3 id="snapModalTitle" style="margin:0;font-size:15px;">Visualização de Fotografia</h3>
+        <button class="btn btn-sm btn-ghost" id="closeSnapModalBtn"><i class="ico ico-x"></i></button>
+      </div>
+      <div class="modal-body" style="padding:12px;">
+        <img id="snapModalImg" src="" alt="Snapshot" style="width:100%;max-height:70vh;object-fit:contain;background:#000;border-radius:6px;" />
+      </div>
+      <div class="modal-footer">
+        <a id="snapModalDownload" href="#" download class="btn btn-primary"><i class="ico ico-download"></i>Baixar JPEG</a>
+        <button id="snapModalDelete" type="button" class="btn btn-danger"><i class="ico ico-trash-2"></i>Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    Aplicativo desenvolvido por <strong>Moises Warlen dos Reis</strong>
+  </footer>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/playback.js"></script>
+</body>
+</html>

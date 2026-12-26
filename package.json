@@ -1,0 +1,32 @@
+{
+  "name": "meu-nvr",
+  "version": "2.2.0",
+  "description": "NetVigia NVR 2.0 — Sistema NVR profissional para Windows 10/11 com Node.js, SQLite, MediaMTX WebRTC, FFmpeg, ONVIF e HLS",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "nvr",
+    "dvr",
+    "rtsp",
+    "onvif",
+    "ffmpeg",
+    "hls",
+    "cctv",
+    "intelbras"
+  ],
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
+    "hls.js": "^1.5.18",
+    "node-onvif": "^0.1.5",
+    "onnxruntime-node": "^1.31.1"
+  }
+}

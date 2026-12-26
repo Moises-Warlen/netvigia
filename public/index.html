@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ao Vivo • NetVigia NVR</title>
+  <link rel="icon" type="image/x-icon" href="/img/netvigia.ico" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/icons.css" />
+  <script src="/vendor/hls.min.js"></script>
+</head>
+<body class="app-with-sidebar">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="hamburgerBtn" class="hamburger-btn" aria-label="Menu"><i class="ico ico-menu"></i></button>
+      <a href="/" class="brand-logo">
+        <img src="/img/icon-256.png" alt="NetVigia" class="brand-icon-img" />
+        <span id="nvrBrandTitle">NetVigia NVR</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link" data-nav="live">Ao Vivo</a>
+        <a href="/playback.html" class="nav-link" data-nav="playback">Gravações</a>
+        <a href="/settings.html" class="nav-link" data-nav="settings">Configurações</a>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <span id="topDiskChip" class="status-chip hide-mobile">Disco livre: --</span>
+      <span class="status-chip hide-mobile"><span class="dot online"></span> <span id="currentUserLabel">admin</span></span>
+      
+    </div>
+  </header>
+
+  <nav id="mobileDrawer" class="mobile-drawer">
+    <a href="/" class="nav-link" data-nav="live">Ao Vivo</a>
+    <a href="/playback.html" class="nav-link" data-nav="playback">Gravações</a>
+    <a href="/settings.html" class="nav-link" data-nav="settings">Configurações</a>
+    <button class="btn btn-danger btn-sm" data-action="logout">Sair</button>
+  </nav>
+
+  <div id="defaultPasswordBanner" class="alert-banner warning hidden">
+    <span><strong>Aviso de Segurança:</strong> Você ainda está usando a senha padrão (<code>admin</code>). Altere imediatamente antes de expor o NVR na internet.</span>
+    <a href="/settings.html#security" class="btn btn-sm">Alterar Senha</a>
+  </div>
+  <div id="diskFullBanner" class="alert-banner danger hidden">
+    <span><strong>Trava de Disco Ativada:</strong> O espaço livre atingiu o limite mínimo configurado. Novas gravações foram pausadas para proteger o sistema.</span>
+    <a href="/settings.html#storage" class="btn btn-sm">Gerenciar Disco</a>
+  </div>
+  <div id="ffmpegMissingBanner" class="alert-banner danger hidden">
+    <span><strong>FFmpeg não encontrado:</strong> Coloque <code>ffmpeg.exe</code> e <code>ffprobe.exe</code> na pasta <code>./bin/</code> ou no PATH do Windows.</span>
+  </div>
+
+  <main class="page-container">
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <span style="font-weight:600;color:var(--text-secondary);font-size:13px;">Mosaico:</span>
+        <button class="btn btn-sm" data-layout="1x1">1x1</button>
+        <button class="btn btn-sm" data-layout="2x2">2x2</button>
+        <button class="btn btn-sm" data-layout="3x3">3x3</button>
+      </div>
+
+      <div id="pageControls" class="toolbar-group"></div>
+
+      <div class="toolbar-group">
+        <span id="liveSummaryChip" class="status-chip">0/0 Online</span>
+        <span id="recSummaryChip" class="status-chip"><span class="dot"></span> 0 Gravando</span>
+        <button id="wallBtn" class="btn btn-sm" title="Tela cheia sem menus (F)"><i class="ico ico-maximize"></i>Monitor</button>
+        <div class="prefs-wrap">
+          <button id="prefsBtn" class="btn btn-sm" aria-expanded="false" aria-controls="prefsPanel"><i class="ico ico-sliders-horizontal"></i>Ajustes</button>
+          <div id="prefsPanel" class="prefs-panel hidden">
+            <div class="prefs-row">
+              <span>Qualidade</span>
+              <button id="toggleAutoQualityBtn" class="btn btn-sm" title="Automático: SD na grade e HD em tela cheia">Dual Stream: Auto (SD/HD)</button>
+            </div>
+            <label class="prefs-row"><span>Fluidez</span>
+              <select id="smoothSelect" class="select">
+                <option value="realtime">Tempo real</option>
+                <option value="balanced">Equilibrado</option>
+                <option value="stable">Máxima (Wi-Fi ruim)</option>
+              </select>
+            </label>
+            <p class="prefs-hint">Mais fluidez = menos travadas, com um pouco mais de atraso.</p>
+            <label class="prefs-row"><span>Ronda automática</span>
+              <select id="patrolSelect" class="select">
+                <option value="0">Desligada</option>
+                <option value="10">10 s</option>
+                <option value="20">20 s</option>
+                <option value="30">30 s</option>
+                <option value="60">1 min</option>
+              </select>
+            </label>
+            <div class="prefs-row prefs-foot">
+              <span id="engineModeChip" class="prefs-hint">Motor: --</span>
+              <button id="shortcutsBtn" class="btn btn-sm" title="Atalhos do teclado (?)"><i class="ico ico-keyboard"></i>Atalhos</button>
+            </div>
+          </div>
+        </div>
+        <a id="addCamShortcutBtn" href="/settings.html" class="btn btn-sm btn-primary"><i class="ico ico-plus"></i>Câmera</a>
+      </div>
+    </div>
+
+    <div id="mosaicGrid" class="mosaic-grid layout-2x2"></div>
+  </main>
+
+  <!-- Modal Cadastro Rápido de Rosto direto do Ao Vivo -->
+  <div id="quickFaceModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 style="margin:0;font-size:16px;"><i class="ico ico-user"></i>Cadastrar Rosto deste Quadro</h3>
+        <button type="button" id="qfCloseBtn" class="btn btn-sm btn-ghost"><i class="ico ico-x"></i></button>
+      </div>
+      <form id="quickFaceForm" class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:center;background:#000;border-radius:6px;overflow:hidden;border:1px solid var(--border);">
+          <img id="qfPreviewImg" alt="Quadro capturado" style="max-width:100%;max-height:220px;object-fit:contain;" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="qfTargetSelect">Destino</label>
+          <select id="qfTargetSelect" class="select">
+            <option value="new">Cadastrar como Nova Pessoa Autorizada</option>
+          </select>
+        </div>
+
+        <div id="qfNewFields" class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="qfName">Nome *</label>
+            <input id="qfName" class="input" type="text" placeholder="Ex: Moises" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="qfRole">Categoria</label>
+            <select id="qfRole" class="select">
+              <option value="Morador">Morador</option>
+              <option value="Familiar">Familiar</option>
+              <option value="Funcionário">Funcionário</option>
+              <option value="Autorizado">Outro Autorizado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer" style="padding:10px 0 0;border-top:1px solid var(--border);">
+          <button type="button" id="qfCancelBtn" class="btn btn-ghost">Cancelar</button>
+          <button type="submit" id="qfSubmitBtn" class="btn btn-primary"><i class="ico ico-check"></i>Salvar Rosto na IA</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="shortcutsModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-header">
+        <h3 style="margin:0;font-size:16px;">Atalhos</h3>
+        <button type="button" id="shortcutsClose" class="btn btn-sm btn-ghost" aria-label="Fechar"><i class="ico ico-x"></i></button>
+      </div>
+      <dl class="modal-body shortcuts">
+        <dt>1 / 2 / 3</dt><dd>Mosaico 1x1, 2x2 ou 3x3</dd>
+        <dt>← / →</dt><dd>Câmera ou página anterior / próxima</dd>
+        <dt>Duplo clique</dt><dd>Abrir ou fechar a câmera em tela cheia</dd>
+        <dt>Roda do mouse</dt><dd>Zoom digital (arraste para mover)</dd>
+        <dt>0</dt><dd>Voltar o zoom ao normal</dd>
+        <dt>M</dt><dd>Ligar ou desligar o som</dd>
+        <dt>S</dt><dd>Tirar foto</dd>
+        <dt>F</dt><dd>Modo monitor (sem menus)</dd>
+        <dt>Esc</dt><dd>Sair da tela cheia</dd>
+      </dl>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    Aplicativo desenvolvido por <strong>Moises Warlen dos Reis</strong>
+  </footer>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/live.js"></script>
+</body>
+</html>

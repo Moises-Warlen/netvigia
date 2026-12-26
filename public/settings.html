@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configurações e Saúde • NetVigia NVR</title>
+  <link rel="icon" type="image/x-icon" href="/img/netvigia.ico" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/icons.css" />
+  <script src="/vendor/hls.min.js"></script>
+</head>
+<body class="app-with-sidebar">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="hamburgerBtn" class="hamburger-btn" aria-label="Menu"><i class="ico ico-menu"></i></button>
+      <a href="/" class="brand-logo">
+        <img src="/img/icon-256.png" alt="NetVigia" class="brand-icon-img" />
+        <span id="nvrBrandTitle">NetVigia NVR</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link" data-nav="live">Ao Vivo</a>
+        <a href="/playback.html" class="nav-link" data-nav="playback">Gravações</a>
+        <a href="/settings.html" class="nav-link" data-nav="settings">Configurações</a>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <span id="topDiskChip" class="status-chip hide-mobile">Disco livre: --</span>
+      <span class="status-chip hide-mobile"><span class="dot online"></span> <span id="currentUserLabel">admin</span></span>
+      
+    </div>
+  </header>
+
+  <nav id="mobileDrawer" class="mobile-drawer">
+    <a href="/" class="nav-link" data-nav="live">Ao Vivo</a>
+    <a href="/playback.html" class="nav-link" data-nav="playback">Gravações</a>
+    <a href="/settings.html" class="nav-link" data-nav="settings">Configurações</a>
+    <button class="btn btn-danger btn-sm" data-action="logout">Sair</button>
+  </nav>
+
+  <div id="defaultPasswordBanner" class="alert-banner warning hidden">
+    <span><strong>Atenção:</strong> Altere a senha padrão (<code>admin</code>) na aba <strong>Segurança e Usuários</strong> antes de expor na internet.</span>
+  </div>
+  <div id="diskFullBanner" class="alert-banner danger hidden">
+    <span><strong>Trava de Disco Ativada:</strong> Espaço livre abaixo do mínimo configurado. Novas gravações estão pausadas.</span>
+  </div>
+
+  <main class="page-container" style="display:flex;flex-direction:column;gap:14px;">
+    <div class="tabs-bar">
+      <button class="btn tab-btn active" data-set-tab="cameras"><i class="ico ico-camera"></i>Câmeras</button>
+      <button class="btn tab-btn" data-set-tab="faces"><i class="ico ico-user"></i>Rostos (IA)</button>
+      <button class="btn tab-btn" data-set-tab="health"><i class="ico ico-activity"></i>Saúde do Sistema</button>
+      <button class="btn tab-btn" data-set-tab="storage"><i class="ico ico-hard-drive"></i>Armazenamento & Túnel</button>
+      <button class="btn tab-btn" data-set-tab="notifications"><i class="ico ico-bell"></i>Notificações</button>
+      <button class="btn tab-btn" data-set-tab="security"><i class="ico ico-shield-check"></i>Segurança & Usuários</button>
+    </div>
+
+    <!-- ABA 1: CÂMERAS -->
+    <section id="tab-cameras" class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title"><i class="ico ico-camera"></i>Câmeras IP / Wi-Fi (<span id="camCountLabel">0/8</span>)</h2>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+            Compatível com qualquer marca via ONVIF, presets RTSP ou URL manual.
+          </div>
+        </div>
+        <div class="toolbar-group">
+          <button id="openOnvifBtn" class="btn"><i class="ico ico-search"></i>Buscar na Rede (ONVIF)</button>
+          <button id="addCameraBtn" class="btn btn-primary">+ Adicionar Câmera</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Canal</th>
+              <th>Nome / Marca</th>
+              <th>IP / Stream</th>
+              <th>Status</th>
+              <th>Gravação</th>
+              <th style="text-align:right;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="camerasTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ABA 1B: ROSTOS AUTORIZADOS E IA LOCAL -->
+    <section id="tab-faces" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><i class="ico ico-scan-face"></i>Visão Inteligente Local (Pessoas vs Animais + Reconhecimento Facial)</h2>
+            <div id="aiModelsInfo" style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+              Verificando modelos ONNX locais...
+            </div>
+          </div>
+          <div class="toolbar-group">
+            <label for="setFaceThreshold" style="font-size:12px;color:var(--text-secondary);">Rigor:</label>
+            <select id="setFaceThreshold" class="select" style="width:auto;padding:4px 8px;font-size:12px;">
+              <option value="0.36">Tolerante (mais alcance)</option>
+              <option value="0.42" selected>Padrão (Recomendado)</option>
+              <option value="0.48">Rigoroso (menos falsos positivos)</option>
+            </select>
+            <button type="button" id="saveFaceThresholdBtn" class="btn btn-sm"><i class="ico ico-hard-drive"></i>Salvar Rigor</button>
+            <span id="aiEngineBadge" class="badge badge-sd">Verificando...</span>
+            <button type="button" id="refreshAiStatusBtn" class="btn btn-sm">↻ Atualizar</button>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card" style="background:var(--bg-panel);">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h3 class="card-title"><i class="ico ico-plus"></i>Cadastrar Pessoa Autorizada</h3>
+            </div>
+            <form id="faceEnrollForm" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="faceName">Nome *</label>
+                  <input id="faceName" class="input" type="text" placeholder="Ex: Moises, Maria" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="faceRoleLabel">Categoria</label>
+                  <select id="faceRoleLabel" class="select">
+                    <option value="Morador">Morador</option>
+                    <option value="Familiar">Familiar</option>
+                    <option value="Funcionário">Funcionário</option>
+                    <option value="Autorizado">Outro Autorizado</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="faceNotes">Observação (opcional)</label>
+                <input id="faceNotes" class="input" type="text" placeholder="Ex: Acesso liberado 24h" />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="faceFileInput">Foto do Rosto (envie arquivo ou capture da câmera)</label>
+                <input id="faceFileInput" class="input" type="file" accept="image/*" />
+              </div>
+
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="faceCamSelect" class="select" style="flex:1;min-width:170px;">
+                  <option value="">Ou escolha uma câmera ativa...</option>
+                </select>
+                <button type="button" id="faceToggleLiveCamBtn" class="btn btn-sm"><i class="ico ico-cctv"></i>Abrir Câmera Ao Vivo</button>
+                <button type="button" id="faceCaptureCamBtn" class="btn btn-sm"><i class="ico ico-camera"></i>Foto Rápida</button>
+              </div>
+
+              <div id="faceLiveBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;">
+                <video id="faceLiveVideo" muted playsinline autoplay style="width:100%;max-height:240px;background:#000;border-radius:5px;object-fit:contain;"></video>
+                <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+                  <span id="faceLiveStatus" style="font-size:11px;color:var(--text-secondary);">Conectando à câmera...</span>
+                  <button type="button" id="faceFreezeLiveBtn" class="btn btn-sm btn-primary"><i class="ico ico-camera"></i>Congelar Foto da Câmera</button>
+                </div>
+              </div>
+
+              <div id="facePreviewWrap" class="hidden" style="display:flex;align-items:center;gap:10px;padding:8px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;">
+                <img id="facePreviewImg" alt="Prévia" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />
+                <div style="font-size:12px;color:var(--text-secondary);" id="facePreviewInfo">Foto pronta para extração facial.</div>
+              </div>
+
+              <button type="submit" id="faceEnrollSubmitBtn" class="btn btn-primary"><i class="ico ico-check"></i>Cadastrar Rosto Autorizado</button>
+            </form>
+          </div>
+
+          <div class="card" style="background:var(--bg-panel);">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h3 class="card-title"><i class="ico ico-users"></i>Pessoas Autorizadas (<span id="facesCountLabel">0</span>)</h3>
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">
+              Dica: adicionar 2 a 4 ângulos diferentes pela própria câmera (botão <strong>+ Câmera</strong>) melhora muito o reconhecimento de longe e sob luz diferente.
+            </div>
+            <div id="facesListWrap" style="display:flex;flex-direction:column;gap:10px;max-height:460px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: SAÚDE DO SISTEMA -->
+    <section id="tab-health" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title"><i class="ico ico-activity"></i>Saúde do Sistema e Diagnóstico em Tempo Real</h2>
+          <button id="refreshHealthBtn" class="btn btn-sm">↻ Atualizar Agora</button>
+        </div>
+
+        <div class="health-kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">CPU Total</div>
+            <div id="kpiCpu" class="kpi-value">--%</div>
+            <div id="kpiCpuModel" style="font-size:11px;color:var(--text-muted);">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Memória RAM</div>
+            <div id="kpiRam" class="kpi-value">--</div>
+            <div id="kpiRamProc" style="font-size:11px;color:var(--text-muted);">Node: --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Temperatura CPU</div>
+            <div id="kpiTemp" class="kpi-value">N/D</div>
+            <div style="font-size:11px;color:var(--text-muted);">Sensor ACPI Windows</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Câmeras Online</div>
+            <div id="kpiCams" class="kpi-value">0 / 0</div>
+            <div id="kpiCamsOff" style="font-size:11px;color:var(--text-muted);">0 offline</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">MediaMTX (WebRTC)</div>
+            <div id="kpiMtx" class="kpi-value">--</div>
+            <div id="kpiMtxPaths" style="font-size:11px;color:var(--text-muted);">--</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Cloudflare Tunnel</div>
+            <div id="kpiTunnel" class="kpi-value">--</div>
+            <div id="kpiDiskFree" style="font-size:11px;color:var(--text-muted);">Disco: --</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Canal</th>
+                <th>Estado</th>
+                <th>Resolução / FPS / Bitrate</th>
+                <th>Latência</th>
+                <th>Última Gravação / Sem Gravar</th>
+                <th>Reconexões / Erros</th>
+              </tr>
+            </thead>
+            <tbody id="healthCamerasBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title"><i class="ico ico-clipboard"></i>Logs e Histórico de Eventos</h2>
+          <div class="toolbar-group">
+            <select id="logCamFilter" class="select" style="width:auto;"></select>
+            <select id="logTypeFilter" class="select" style="width:auto;">
+              <option value="">Todos os tipos</option>
+              <option value="motion">Movimento</option>
+              <option value="camera_online">Câmera Online</option>
+              <option value="camera_offline">Câmera Offline</option>
+              <option value="recording_error">Erro Gravação</option>
+              <option value="disk_lock_on">Disco Crítico</option>
+              <option value="person_detected">IA: Pessoa Detectada</option>
+              <option value="line_crossed">Linha virtual cruzada</option>
+              <option value="area_entered">Entrada em área de alerta</option>
+              <option value="face_unauthorized">IA: Rosto Não Autorizado</option>
+              <option value="face_authorized">IA: Rosto Autorizado</option>
+              <option value="ai_ignored_animal">IA: Animal Ignorado</option>
+            </select>
+            <select id="logPeriodFilter" class="select" style="width:auto;">
+              <option value="24h">Últimas 24h</option>
+              <option value="7d">Últimos 7 dias</option>
+              <option value="all">Todos</option>
+            </select>
+            <button type="button" id="refreshEventsBtn" class="btn btn-sm">Filtrar</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:300px;overflow-y:auto;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Horário</th>
+                <th>Canal</th>
+                <th>Tipo</th>
+                <th>Mensagem</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: ARMAZENAMENTO, WEBRTC E TÚNEL -->
+    <section id="tab-storage" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="settings-grid">
+        <div id="storage" class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="ico ico-hard-drive"></i>Armazenamento, Retenção e WebRTC</h2>
+            <button id="runRetentionBtn" class="btn btn-sm"><i class="ico ico-brush-cleaning"></i>Limpar Agora</button>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+              <span id="diskSummaryText">Calculando disco...</span>
+              <span id="diskLockBadge" class="badge badge-hd">Trava OK</span>
+            </div>
+            <div class="progress-bar">
+              <div id="diskProgressFill" class="progress-fill" style="width:0%"></div>
+            </div>
+            <div id="clipsUsageText" style="font-size:12px;color:var(--text-secondary);margin-top:6px;"></div>
+            <div id="diskSuggestionBanner" class="alert-banner warning hidden" style="border-radius:6px;margin-top:8px;"></div>
+          </div>
+
+          <form id="settingsForm" autocomplete="off" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="setNvrName">Nome do NVR</label>
+              <input id="setNvrName" class="input" type="text" required />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="setRecordingsDir">Pasta de Gravações MP4 (Windows)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input id="setRecordingsDir" class="input" style="flex:1;min-width:200px;" type="text" required />
+                <button type="button" id="pickNativeDirBtn" class="btn"><i class="ico ico-folder-open"></i>Escolher Pasta</button>
+                <button type="button" id="browseDirBtn" class="btn"><i class="ico ico-folder-search"></i>Navegar</button>
+                <button type="button" id="checkDirBtn" class="btn">Verificar</button>
+              </div>
+              <div id="dirCheckResult" style="font-size:12px;color:var(--text-secondary);"></div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="setSnapshotsDir">Pasta de Histórico de Fotografias (Snapshots)</label>
+              <input id="setSnapshotsDir" class="input" type="text" required />
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="setRetentionDays">Retenção Vídeos (dias)</label>
+                <input id="setRetentionDays" class="input" type="number" min="1" max="3650" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setSnapRetentionDays">Retenção Fotos (dias)</label>
+                <input id="setSnapRetentionDays" class="input" type="number" min="1" max="3650" required />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="setMinFreeGb">Trava Disco Livre Mínimo (GB)</label>
+                <input id="setMinFreeGb" class="input" type="number" min="1" max="5000" step="1" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setSegmentSec">Duração Bloco MP4</label>
+                <select id="setSegmentSec" class="select">
+                  <option value="60">1 minuto (60s)</option>
+                  <option value="180">3 minutos (180s)</option>
+                  <option value="300">5 minutos (300s - Padrão)</option>
+                  <option value="600">10 minutos (600s)</option>
+                  <option value="900">15 minutos (900s)</option>
+                </select>
+              </div>
+            </div>
+
+            <hr style="border:0;border-top:1px solid var(--border);margin:4px 0;" />
+            <strong style="font-size:13px;">Motor WebRTC & Acesso Externo (ICE / STUN / TURN)</strong>
+
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="setPreferWebrtc" checked />
+              Priorizar WebRTC em Tempo Real (&lt; 1s) no Ao Vivo (com fallback automático HLS)
+            </label>
+
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="setWebrtcUltraLow" />
+              Modo Latência Ultra-Baixa WebRTC (buffer mínimo, pode engasgar se o Wi-Fi oscilar)
+            </label>
+
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="setAiSubstream" />
+              IA analisa a imagem SD (recomendado: usa bem menos processador; o rosto continua sendo lido em HD)
+            </label>
+
+            <div class="form-group">
+              <label class="form-label" for="setIceStun">Servidor STUN</label>
+              <input id="setIceStun" class="input" type="text" placeholder="stun:stun.l.google.com:19302" />
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="setIceTurnUrl">Servidor TURN (opcional p/ WebRTC via 4G)</label>
+                <input id="setIceTurnUrl" class="input" type="text" placeholder="turn:seu-turn:3478" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="setIceTurnUser">Usuário TURN</label>
+                <input id="setIceTurnUser" name="nvr_turn_user_cfg" class="input" type="text" autocomplete="one-time-code" data-lpignore="true" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="setIceTurnPass">Senha TURN</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input id="setIceTurnPass" name="nvr_turn_pass_cfg" class="input" style="flex:1;min-width:180px;" type="password" autocomplete="new-password" data-lpignore="true" placeholder="(Deixe vazio para manter atual)" />
+                <button type="button" id="clearTurnBtn" class="btn"><i class="ico ico-brush-cleaning"></i>Limpar TURN</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Salvar Configurações Gerais</button>
+          </form>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <!-- Tailscale Link Fixo Privado -->
+          <div id="tailscaleCard" class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title"><i class="ico ico-link"></i>Link Fixo Privado (Tailscale)</h2>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+                  100% gratuito, link fixo permanente sem domínio pago, sem CGNAT e com WebRTC no 4G.
+                </div>
+              </div>
+              <span id="tsStatusBadge" class="badge badge-offline">Verificando...</span>
+            </div>
+
+            <div id="tsMissingBox" class="alert-banner warning hidden" style="border-radius:6px;margin-bottom:10px;">
+              <span>Tailscale não detectado neste PC. Instale em <code>tailscale.com/download/windows</code> para ter um link fixo privado gratuito.</span>
+            </div>
+
+            <div id="tsLinksBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+              <div class="alert-banner" style="background:rgba(0,163,53,0.16);border-color:rgba(20,201,80,0.45);border-radius:6px;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;justify-content:space-between;">
+                  <div>
+                    <strong style="color:#86efac;">Link Fixo Tailscale:</strong>
+                    <a id="tsPrimaryLink" href="#" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline;font-weight:600;margin-left:6px;"></a>
+                  </div>
+                  <button type="button" id="copyTsUrlBtn" class="btn btn-sm btn-primary"><i class="ico ico-clipboard"></i>Copiar Link</button>
+                </div>
+              </div>
+              <div id="tsSecondaryInfo" style="font-size:12px;color:var(--text-secondary);"></div>
+            </div>
+
+            <div id="tsAuthBox" class="alert-banner warning hidden" style="border-radius:6px;margin-bottom:10px;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;justify-content:space-between;">
+                <span>Tailscale instalado, mas este PC ainda não está conectado à sua conta.</span>
+                <a id="tsAuthLink" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary hidden"><i class="ico ico-key-round"></i>Autorizar no Navegador</a>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="tsRefreshBtn" class="btn btn-sm">↻ Atualizar Status</button>
+              <button type="button" id="tsLoginBtn" class="btn btn-sm btn-primary hidden"><i class="ico ico-link"></i>Conectar PC ao Tailscale</button>
+              <button type="button" id="tsServeOnBtn" class="btn btn-sm hidden"><i class="ico ico-lock"></i>Ativar HTTPS Fixo (Serve)</button>
+              <button type="button" id="tsServeOffBtn" class="btn btn-sm hidden">Desativar HTTPS Serve</button>
+            </div>
+          </div>
+
+          <!-- Cloudflare Tunnel -->
+          <div id="remote" class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title"><i class="ico ico-globe"></i>Acesso Externo (Cloudflare Tunnel)</h2>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+                Acesse pelo celular fora de casa com HTTPS sem abrir portas no roteador.
+              </div>
+            </div>
+            <span id="tunnelStatusBadge" class="badge badge-offline">Desconectado</span>
+          </div>
+
+          <div id="tunnelMissingAlert" class="alert-banner warning hidden" style="border-radius:6px;margin-bottom:12px;">
+            <span><code>cloudflared.exe</code> não detectado.</span>
+          </div>
+
+          <div id="tunnelPublicBox" class="alert-banner hidden" style="background:rgba(0,163,53,0.16);border-color:rgba(20,201,80,0.45);border-radius:6px;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;justify-content:space-between;">
+              <div>
+                <strong style="color:#86efac;">Link HTTPS Ativo:</strong>
+                <a id="tunnelPublicLink" href="#" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline;font-weight:600;margin-left:6px;"></a>
+              </div>
+              <button type="button" id="copyTunnelUrlBtn" class="btn btn-sm btn-primary"><i class="ico ico-clipboard"></i>Copiar Link</button>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="tunnelMode">Modo do Túnel</label>
+              <select id="tunnelMode" class="select">
+                <option value="quick">Túnel Rápido Gratuito (sem conta, gera URL *.trycloudflare.com)</option>
+                <option value="token">Túnel Fixo com Token (Cloudflare Zero Trust)</option>
+              </select>
+            </div>
+
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="tunnelAutoStart" />
+              Iniciar Cloudflare Tunnel automaticamente junto com o NVR
+            </label>
+
+            <div id="tunnelTokenFields" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="form-group">
+                <label class="form-label" for="tunnelToken">Token do Túnel</label>
+                <input id="tunnelToken" class="input" type="password" placeholder="eyJhIjoi..." />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tunnelCustomUrl">URL do seu Subdomínio (opcional)</label>
+                <input id="tunnelCustomUrl" class="input" type="text" placeholder="https://nvr.seudominio.com" />
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" id="startTunnelBtn" class="btn btn-primary">▶ Iniciar Túnel HTTPS</button>
+              <button type="button" id="stopTunnelBtn" class="btn btn-danger hidden">■ Parar Túnel</button>
+              <span id="tunnelVersionLabel" style="font-size:12px;color:var(--text-muted);"></span>
+            </div>
+
+            <div id="tunnelErrorBox" class="alert-banner danger hidden" style="border-radius:6px;"></div>
+
+            <div style="padding:12px;background:var(--bg-panel);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--text-secondary);">
+              <strong>Nota técnica WebRTC + Túnel:</strong> Na rede local (Wi-Fi de casa), o Ao Vivo usa <strong>WebRTC (&lt; 1s)</strong>. Pelo túnel HTTP externo (4G), caso não configure um servidor TURN acima, o player alterna automaticamente para <strong>HLS de baixa latência</strong> garantindo funcionamento contínuo sem falhar.
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <div id="backupCard" class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><i class="ico ico-package"></i>Backup Completo & Restauração (para Formatação ou Troca de PC)</h2>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+              Exporta um único arquivo <code>.zip</code> com câmeras, usuários, senhas, chave secreta (<code>.netvigia-key</code>), configurações e rostos cadastrados na IA.
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card" style="background:var(--bg-panel);display:flex;flex-direction:column;gap:10px;">
+            <h3 class="card-title" style="margin:0;"><i class="ico ico-download"></i>Exportar Backup (.zip)</h3>
+            <div style="font-size:12px;color:var(--text-secondary);">
+              Faça isso antes de formatar o Windows ou levar o NVR para outro computador. Guarde o arquivo em um pendrive ou em outro disco (ex.: <code>B:\</code>).
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="backupIncludeSnapshots" />
+              Incluir fotografias salvas (pasta Snapshots — pode aumentar o tamanho do arquivo)
+            </label>
+            <div style="margin-top:auto;">
+              <button type="button" id="exportBackupBtn" class="btn btn-primary"><i class="ico ico-package"></i>Baixar Backup Completo (.zip)</button>
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--bg-panel);display:flex;flex-direction:column;gap:10px;">
+            <h3 class="card-title" style="margin:0;"><i class="ico ico-upload"></i>Importar / Restaurar Backup (.zip)</h3>
+            <div style="font-size:12px;color:var(--text-secondary);">
+              Substitui câmeras, usuários e rostos atuais pelo backup selecionado (criando automaticamente uma cópia de segurança antes).
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="backupImportFile">Arquivo de Backup (<code>.zip</code>)</label>
+              <input id="backupImportFile" class="input" type="file" accept=".zip,application/zip" />
+            </div>
+            <div id="backupImportResult" class="alert-banner hidden" style="border-radius:6px;"></div>
+            <div style="margin-top:auto;">
+              <button type="button" id="importBackupBtn" class="btn btn-danger"><i class="ico ico-archive-restore"></i>Restaurar Backup (.zip)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: NOTIFICAÇÕES -->
+    <section id="tab-notifications" class="card hidden">
+      <div class="card-header">
+        <h2 class="card-title"><i class="ico ico-bell"></i>Alertas e Notificações</h2>
+      </div>
+
+      <form id="notificationsForm" style="display:flex;flex-direction:column;gap:14px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+          <input type="checkbox" id="notifSound" checked />
+          Emitir alerta sonoro no navegador ao detectar movimento, pessoa não autorizada, queda de câmera ou disco crítico
+        </label>
+
+        <div class="settings-grid">
+          <div class="card" style="background:var(--bg-panel);">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h3 class="card-title"><i class="ico ico-send"></i>Telegram Bot (com Snapshot)</h3>
+              <button type="button" id="testTelegramBtn" class="btn btn-sm">Testar Telegram</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                <input type="checkbox" id="notifTgEnabled" />
+                Ativar notificações no Telegram
+              </label>
+              <div class="form-group">
+                <label class="form-label" for="notifTgToken">Bot Token (@BotFather)</label>
+                <input id="notifTgToken" class="input" type="password" placeholder="(Deixe vazio para manter atual)" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="notifTgChat">Chat ID</label>
+                <input id="notifTgChat" class="input" type="text" placeholder="Ex: 123456789" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--bg-panel);">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h3 class="card-title"><i class="ico ico-mail"></i>E-mail (SMTP)</h3>
+              <button type="button" id="testEmailBtn" class="btn btn-sm">Testar E-mail</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+                <input type="checkbox" id="notifEmailEnabled" />
+                Ativar notificações por E-mail
+              </label>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="notifSmtpHost">Servidor SMTP</label>
+                  <input id="notifSmtpHost" class="input" type="text" placeholder="smtp.gmail.com" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="notifSmtpPort">Porta</label>
+                  <input id="notifSmtpPort" class="input" type="number" value="587" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="notifSmtpUser">Usuário SMTP</label>
+                  <input id="notifSmtpUser" class="input" type="text" autocomplete="off" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="notifSmtpPass">Senha / App Password</label>
+                  <input id="notifSmtpPass" class="input" type="password" autocomplete="new-password" placeholder="(Deixe vazio para manter)" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="notifSmtpTo">E-mail Destinatário</label>
+                <input id="notifSmtpTo" class="input" type="email" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <button type="submit" class="btn btn-primary">Salvar Configurações de Notificação</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ABA 5: SEGURANÇA E USUÁRIOS (RBAC) -->
+    <section id="tab-security" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="settings-grid">
+        <div id="security" class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="ico ico-shield-check"></i>Minha Conta e Senha</h2>
+          </div>
+
+          <form id="passwordForm" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group">
+              <label class="form-label" for="secUsername">Usuário</label>
+              <input id="secUsername" class="input" type="text" minlength="3" required />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="secCurrentPass">Senha Atual</label>
+              <input id="secCurrentPass" class="input" type="password" required />
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="secNewPass">Nova Senha (mín. 6)</label>
+                <input id="secNewPass" class="input" type="password" minlength="6" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="secConfirmPass">Confirmar Nova Senha</label>
+                <input id="secConfirmPass" class="input" type="password" minlength="6" required />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Atualizar Credenciais</button>
+          </form>
+        </div>
+
+        <div id="usersCard" class="card">
+          <div class="card-header">
+            <h2 class="card-title"><i class="ico ico-users"></i>Usuários e Permissões (RBAC)</h2>
+            <button type="button" id="addUserBtn" class="btn btn-sm btn-primary">+ Novo Usuário</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Usuário</th>
+                  <th>Perfil</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Câmera (com ROI Visual + Agendamento + Snapshots) -->
+  <div id="cameraModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:760px;">
+      <div class="modal-header">
+        <h3 id="camModalTitle" style="margin:0;font-size:16px;">Adicionar Câmera</h3>
+        <button class="btn btn-sm btn-ghost" data-close-modal="cameraModal"><i class="ico ico-x"></i></button>
+      </div>
+
+      <form id="cameraForm" class="modal-body">
+        <input type="hidden" id="camId" />
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="camChannel">Canal (1 a 8)</label>
+            <select id="camChannel" class="select">
+              <option value="1">CH01</option><option value="2">CH02</option>
+              <option value="3">CH03</option><option value="4">CH04</option>
+              <option value="5">CH05</option><option value="6">CH06</option>
+              <option value="7">CH07</option><option value="8">CH08</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="camName">Nome da Câmera</label>
+            <input id="camName" class="input" type="text" placeholder="Ex: Garagem, Portão" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="camBrand">Marca / Preset RTSP</label>
+          <select id="camBrand" class="select"></select>
+          <div id="brandNotes" style="font-size:11px;color:var(--info);"></div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="camIp">IP da Câmera</label>
+            <input id="camIp" class="input" type="text" placeholder="192.168.0.27" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="camPort">Porta RTSP</label>
+            <input id="camPort" class="input" type="number" value="554" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="camUser">Usuário da Câmera</label>
+            <input id="camUser" class="input" type="text" placeholder="admin" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="camPass">Senha da Câmera</label>
+            <input id="camPass" class="input" type="password" placeholder="Senha ou chave de acesso" />
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" id="applyPresetBtn" class="btn btn-sm"><i class="ico ico-zap"></i>Preencher URLs pelo Preset</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="camRtspMain">URL RTSP Principal (HD) *</label>
+          <input id="camRtspMain" class="input" type="text" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="camRtspSub">URL RTSP Secundária (SD, Mosaico e Movimento leve)</label>
+          <input id="camRtspSub" class="input" type="text" placeholder="Opcional" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="camTransport">Protocolo RTSP</label>
+            <select id="camTransport" class="select">
+              <option value="tcp">TCP (Padrão)</option>
+              <option value="udp">UDP (Yoosee / algumas Wi-Fi)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="camRecordMode">Modo de Gravação</label>
+            <select id="camRecordMode" class="select">
+              <option value="continuous">Gravação Direta (Contínua 24h)</option>
+              <option value="motion">Gravação por Movimento (Real)</option>
+              <option value="schedule">Automático por Horário (Movimento de dia / Contínua à noite)</option>
+              <option value="off">Desativada (Somente Ao Vivo)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="autoScheduleConfigRow" class="hidden" style="background:var(--bg-panel);padding:10px 12px;border-radius:6px;border:1px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:12px;font-weight:600;color:var(--brand-bright);"><i class="ico ico-clock"></i>Horário de Troca Automática (Contínua à noite / Movimento de dia)</div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="camRecSchedStart">Início da Gravação Contínua (Noite)</label>
+              <input id="camRecSchedStart" class="input" type="time" value="18:00" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="camRecSchedEnd">Fim da Gravação Contínua (Volta p/ Movimento)</label>
+              <input id="camRecSchedEnd" class="input" type="time" value="06:00" />
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);">
+            Dentro dessa janela (inclusive na virada da madrugada), grava continuamente em blocos. Fora dela, grava somente por Movimento / IA.
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="background:var(--bg-panel);padding:10px 12px;border-radius:6px;border:1px solid var(--border);">
+          <div class="form-group">
+            <label class="form-label" for="camAiMode"><i class="ico ico-scan-face"></i>Inteligência Artificial (Local no PC)</label>
+            <select id="camAiMode" class="select">
+              <option value="off">Desativada (Movimento comum por pixel)</option>
+              <option value="person">Somente Pessoas (ignora animais e carros)</option>
+              <option value="person_face">Somente Pessoas + Reconhecimento Facial</option>
+              <option value="all">Tudo: Pessoas + Carros/Motos + Animais</option>
+              <option value="all_face">Tudo + Reconhecimento Facial (Completo)</option>
+            </select>
+          </div>
+          <div id="camAiFaceAlertGroup" class="form-group hidden">
+            <label class="form-label" for="camAiFaceAlertMode">Regra de Alerta Facial</label>
+            <select id="camAiFaceAlertMode" class="select">
+              <option value="unknown_face">Somente quando aparecer rosto desconhecido</option>
+              <option value="any_unrecognized">Qualquer pessoa sem rosto autorizado (inclui de costas)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="aiRulesRow" class="hidden ai-rules-box">
+          <div class="ai-rules-head">
+            <strong>Linha virtual e áreas de alerta</strong>
+            <button type="button" id="loadRulesSnapBtn" class="btn btn-sm"><i class="ico ico-camera"></i>Atualizar imagem</button>
+          </div>
+          <p>Com uma linha ou área desenhada, você só recebe alerta quando alguém cruzar a linha ou entrar na área. A gravação não muda. Sem nada desenhado, os alertas funcionam como antes.</p>
+          <div class="ai-rules-tools">
+            <button type="button" id="ruleLineBtn" class="btn btn-sm">Desenhar linha</button>
+            <button type="button" id="ruleAreaBtn" class="btn btn-sm">Desenhar área</button>
+            <button type="button" id="ruleFinishBtn" class="btn btn-sm btn-primary hidden"><i class="ico ico-check"></i>Concluir área</button>
+            <button type="button" id="ruleUndoBtn" class="btn btn-sm">Desfazer</button>
+            <button type="button" id="ruleClearBtn" class="btn btn-sm btn-danger">Apagar tudo</button>
+          </div>
+          <div class="roi-canvas-wrap"><canvas id="rulesCanvas" width="960" height="540"></canvas></div>
+          <div id="rulesInfo" class="ai-rules-info" aria-live="polite"></div>
+        </div>
+
+        <div id="motionConfigRow" class="hidden" style="background:var(--bg-panel);padding:12px;border-radius:6px;border:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="camMotionSens">Sensibilidade (5 a 100)</label>
+              <input id="camMotionSens" class="input" type="number" min="5" max="100" value="65" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div class="form-group">
+                <label class="form-label" for="camMotionPre">Pré-buffer (seg)</label>
+                <input id="camMotionPre" class="input" type="number" min="2" max="10" value="4" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="camMotionPost">Pós-movimento (seg)</label>
+                <input id="camMotionPost" class="input" type="number" min="5" max="300" value="30" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Agendamento -->
+          <div style="border-top:1px solid var(--border);padding-top:8px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;margin-bottom:6px;">
+              <input type="checkbox" id="camSchedEnabled" />
+              Agendar detecção por horário específico
+            </label>
+            <div id="schedFields" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="form-label" for="camSchedStart">Início</label>
+                  <input id="camSchedStart" class="input" type="time" value="00:00" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="camSchedEnd">Fim</label>
+                  <input id="camSchedEnd" class="input" type="time" value="23:59" />
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;">
+                <label><input type="checkbox" class="sched-day" value="0" checked /> Dom</label>
+                <label><input type="checkbox" class="sched-day" value="1" checked /> Seg</label>
+                <label><input type="checkbox" class="sched-day" value="2" checked /> Ter</label>
+                <label><input type="checkbox" class="sched-day" value="3" checked /> Qua</label>
+                <label><input type="checkbox" class="sched-day" value="4" checked /> Qui</label>
+                <label><input type="checkbox" class="sched-day" value="5" checked /> Sex</label>
+                <label><input type="checkbox" class="sched-day" value="6" checked /> Sáb</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROI / Máscara -->
+          <div style="border-top:1px solid var(--border);padding-top:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+              <strong style="font-size:12px;">Zona de Movimento / Máscara (arraste o mouse na imagem)</strong>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <select id="camRoiMode" class="select" style="width:auto;padding:4px 8px;font-size:12px;">
+                  <option value="include">Detectar SÓ dentro das áreas</option>
+                  <option value="exclude">Ignorar áreas (Máscara)</option>
+                </select>
+                <button type="button" id="loadRoiSnapBtn" class="btn btn-sm"><i class="ico ico-camera"></i>Carregar Imagem</button>
+                <button type="button" id="clearRoiBtn" class="btn btn-sm btn-danger">Limpar Áreas</button>
+              </div>
+            </div>
+            <div class="roi-canvas-wrap">
+              <canvas id="roiCanvas" width="480" height="270"></canvas>
+            </div>
+            <div id="roiCountInfo" style="font-size:11px;color:var(--text-muted);margin-top:4px;">0 áreas definidas (tela inteira ativa).</div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="camSnapInterval">Snapshots Automáticos (Histórico)</label>
+            <select id="camSnapInterval" class="select">
+              <option value="0">Desativado (somente captura manual)</option>
+              <option value="60">A cada 1 minuto</option>
+              <option value="300">A cada 5 minutos</option>
+              <option value="900">A cada 15 minutos</option>
+              <option value="1800">A cada 30 minutos</option>
+              <option value="3600">A cada 1 hora</option>
+            </select>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;justify-content:center;padding-top:14px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="camEnabled" checked /> Câmera Ativa
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="camAudio" checked /> Capturar Áudio
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+              <input type="checkbox" id="camHlsTranscode" /> Converter HLS para H.264 (câmeras H.265)
+            </label>
+          </div>
+        </div>
+
+        <div id="probeResultBox" class="alert-banner hidden" style="border-radius:6px;"></div>
+
+        <div class="modal-footer" style="padding:12px 0 0;border-top:1px solid var(--border);">
+          <button type="button" id="testRtspBtn" class="btn"><i class="ico ico-zap"></i>Testar Conexão (ffprobe)</button>
+          <button type="button" class="btn btn-ghost" data-close-modal="cameraModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Câmera</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Usuário RBAC -->
+  <div id="userModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-header">
+        <h3 id="userModalTitle" style="margin:0;font-size:16px;">Novo Usuário</h3>
+        <button class="btn btn-sm btn-ghost" data-close-modal="userModal"><i class="ico ico-x"></i></button>
+      </div>
+      <form id="userForm" class="modal-body">
+        <input type="hidden" id="editUserId" />
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="uUsername">Usuário</label>
+            <input id="uUsername" class="input" type="text" minlength="3" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="uRole">Perfil</label>
+            <select id="uRole" class="select">
+              <option value="viewer">Visualizador</option>
+              <option value="operator">Operador</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="uPassword">Senha (mín. 6 caracteres)</label>
+          <input id="uPassword" class="input" type="password" placeholder="Deixe vazio ao editar para manter" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+          <input type="checkbox" id="uActive" checked /> Conta Ativa
+        </label>
+        <div class="form-group">
+          <label class="form-label">Permissões Individuais</label>
+          <div id="uPermsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;">
+            <label><input type="checkbox" class="u-perm" value="view_live" /> Ver Ao Vivo</label>
+            <label><input type="checkbox" class="u-perm" value="view_playback" /> Ver Gravações</label>
+            <label><input type="checkbox" class="u-perm" value="export_clips" /> Exportar Vídeos</label>
+            <label><input type="checkbox" class="u-perm" value="manage_snapshots" /> Salvar/Excluir Fotos</label>
+            <label><input type="checkbox" class="u-perm" value="control_ptz" /> Controlar PTZ</label>
+            <label><input type="checkbox" class="u-perm" value="manage_cameras" /> Gerenciar Câmeras</label>
+            <label><input type="checkbox" class="u-perm" value="manage_settings" /> Alterar Configs</label>
+            <label><input type="checkbox" class="u-perm" value="manage_users" /> Gerenciar Usuários</label>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:12px 0 0;border-top:1px solid var(--border);">
+          <button type="button" class="btn btn-ghost" data-close-modal="userModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Usuário</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Navegador de Pastas -->
+  <div id="folderModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 style="margin:0;font-size:16px;"><i class="ico ico-folder-search"></i>Escolher Pasta de Gravações</h3>
+        <button class="btn btn-sm btn-ghost" data-close-modal="folderModal"><i class="ico ico-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div id="drivesBar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="dirUpBtn" class="btn btn-sm"><i class="ico ico-upload"></i>Voltar</button>
+          <input id="dirCurrentInput" class="input" type="text" readonly />
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input id="newFolderNameInput" class="input" type="text" placeholder="Nome da nova pasta (ex: GravacoesNVR)" />
+          <button type="button" id="createFolderBtn" class="btn btn-sm">+ Criar Pasta</button>
+        </div>
+        <div id="folderListBox" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="folderModal">Cancelar</button>
+        <button type="button" id="selectCurrentDirBtn" class="btn btn-primary">Usar Esta Pasta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ONVIF Scanner -->
+  <div id="onvifModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 style="margin:0;font-size:16px;"><i class="ico ico-search"></i>Scanner ONVIF na Rede Local</h3>
+        <button class="btn btn-sm btn-ghost" data-close-modal="onvifModal"><i class="ico ico-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="onvifUser">Usuário padrão</label>
+            <input id="onvifUser" class="input" type="text" value="admin" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="onvifPass">Senha padrão</label>
+            <input id="onvifPass" class="input" type="password" placeholder="Senha da câmera" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:var(--text-secondary);">Varre multicast UDP 3702 + portas RTSP/ONVIF na rede local.</span>
+          <button id="startOnvifScanBtn" class="btn btn-primary">Iniciar Varredura</button>
+        </div>
+        <div id="onvifResults" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    Aplicativo desenvolvido por <strong>Moises Warlen dos Reis</strong>
+  </footer>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/settings.js"></script>
+</body>
+</html>
